@@ -217,18 +217,24 @@ export async function pollInbox(opts: { minGapMs?: number } = {}): Promise<PollR
   const client = imapClient();
   client.on("error", () => undefined);
   const results: string[] = [];
+  let stage = "connect";
   try {
     await client.connect();
+    stage = "open INBOX";
     const lock = await client.getMailboxLock("INBOX");
     try {
       // Shared-inbox safe: only recent unread mail, newest first; only mail that belongs to this app is
       // downloaded, and only mail matched to an invitation is marked as read. Everything else is left untouched.
       const since = new Date(Date.now() - INBOX_LOOKBACK_DAYS * 86_400_000);
-      const uids = (((await client.search({ seen: false, since }, { uid: true })) || []) as number[]).sort((a, b) => b - a);
+      // The server does the filtering (unread + recent + "INV-" in the subject), so a busy inbox stays fast.
+      stage = "search";
+      const found = (await client.search({ seen: false, since, subject: "INV-" }, { uid: true })) || [];
+      const uids = (found as number[]).sort((a, b) => b - a);
       let processed = 0;
-      for (const uid of uids.slice(0, 150)) {
+      for (const uid of uids.slice(0, 40)) {
         if (processed >= 25) break;
         try {
+          stage = `envelope ${uid}`;
           const head = await client.fetchOne(String(uid), { envelope: true }, { uid: true });
           if (!head || !head.envelope) continue;
           const env = head.envelope;
@@ -238,6 +244,7 @@ export async function pollInbox(opts: { minGapMs?: number } = {}): Promise<PollR
             if (mid) await kv().sadd("seen_msgids", mid); // never look at it again, never mark it read
             continue;
           }
+          stage = `source ${uid}`;
           const msg = await client.fetchOne(String(uid), { source: true }, { uid: true });
           if (!msg || !msg.source) continue;
           processed++;
@@ -263,8 +270,8 @@ export async function pollInbox(opts: { minGapMs?: number } = {}): Promise<PollR
     } catch {
       /* ignore */
     }
-    await logEvent("poll_error", String((e as Error)?.message || e));
-    return { ok: false, error: String((e as Error)?.message || e).slice(0, 200) };
+    await logEvent("poll_error", `${stage}: ${String((e as Error)?.message || e)}`);
+    return { ok: false, error: `${stage}: ${String((e as Error)?.message || e)}`.slice(0, 200) };
   } finally {
     await releaseLock("inbox:poll");
   }
