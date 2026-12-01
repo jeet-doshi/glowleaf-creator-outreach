@@ -39,6 +39,11 @@ interface RunData {
   summary: { to: string; subject: string; body: string; lines: string[] } | null;
   problems: Problem[];
   settings?: { reminder_after_min: number; final_after_min: number; dry_run: boolean };
+  invitations_detail?: {
+    invite_id: string;
+    creator: { name: string };
+    transcript: { direction: "in" | "out"; at: string; subject?: string; body: string }[];
+  }[];
 }
 interface Health {
   store?: string;
@@ -411,6 +416,30 @@ export default function Home() {
               ) : (
                 <p className="muted">Sent once, when every invitation is CONFIRMED, DECLINED, NO_RESPONSE or ESCALATED.</p>
               )}
+              <h2 style={{ marginTop: 18 }}>Conversations</h2>
+              <p className="muted" style={{ marginTop: -4 }}>
+                Every email in and out, per invitation. Replies read from the mailbox show as ← creator.
+              </p>
+              {(run.invitations_detail || []).map((d) => (
+                <details className="mail" key={d.invite_id} data-conv={d.invite_id}>
+                  <summary>
+                    <span className="subj">{d.invite_id}</span>
+                    <span className="muted">{d.creator.name}</span>
+                    <span className="kind">{d.transcript.length} message(s)</span>
+                  </summary>
+                  <div style={{ padding: "6px 10px" }}>
+                    {d.transcript.map((t, k) => (
+                      <div key={k} className={`msg msg-${t.direction}`}>
+                        <div className="kind">
+                          {t.direction === "in" ? "← creator" : "→ Glowleaf"} · {new Date(t.at).toLocaleTimeString()}
+                          {t.subject ? ` · ${t.subject}` : ""}
+                        </div>
+                        <div style={{ whiteSpace: "pre-wrap" }}>{t.direction === "in" ? t.body : t.body.split("\n").slice(0, 4).join("\n") + (t.body.split("\n").length > 4 ? " …" : "")}</div>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              ))}
             </section>
           </div>
         </>

@@ -85,3 +85,5 @@ details.mail pre { margin: 0; padding: 10px 12px; border-top: 1px solid var(--li
 .simulate { margin-top: 6px; }
 .toast { position: fixed; right: 16px; bottom: 16px; background: var(--ink); color: var(--bg); padding: 10px 14px; border-radius: 10px; max-width: 420px; font-size: 14px; }
 code { font-family: var(--mono); font-size: 13px; }
+.msg { border-left: 3px solid var(--line); padding: 4px 10px; margin: 6px 0; font-size: 13px; }
+.msg-in { border-left-color: var(--brand); background: var(--brand-soft); border-radius: 0 6px 6px 0; }
