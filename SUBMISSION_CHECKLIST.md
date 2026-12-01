@@ -3,7 +3,7 @@
 | What | Link |
 |---|---|
 | Live app (Vercel production alias) | https://glowleaf-creator-outreach-rust.vercel.app |
-| GitHub repo (public) | https://github.com/<your-username>/glowleaf-creator-outreach |
+| GitHub repo (public) | https://github.com/jeet-doshi/glowleaf-creator-outreach |
 | Demo video | _paste your recording link here_ |
 
 Before submitting, open **each link in a private/incognito window** and check:

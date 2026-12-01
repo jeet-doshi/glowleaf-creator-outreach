@@ -5,6 +5,7 @@ Glowleaf is a Mumbai skincare brand that runs about four influencer campaigns a 
 This app takes the campaign roster (Excel), emails every creator, reads their replies, negotiates **only within the approved fee range**, escalates anything outside the brief to the manager, and sends the manager **one** summary when every invitation is closed.
 
 - **Live:** https://glowleaf-creator-outreach-rust.vercel.app (no login)
+- **Repo:** https://github.com/jeet-doshi/glowleaf-creator-outreach
 - **Health:** `/api/health` (add `?deep=1` to test the SMTP and IMAP logins)
 
 ## Architecture
