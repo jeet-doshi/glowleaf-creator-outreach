@@ -236,3 +236,13 @@ describe("health and helpers", () => {
     expect(wb.length).toBeGreaterThan(100);
   });
 });
+
+describe("shared inbox safety", () => {
+  beforeEach(() => cleanEnv());
+  it("only treats Glowleaf-related mail as ours", async () => {
+    const { looksLikeOurs } = await import("@/lib/inbox");
+    expect(await looksLikeOurs("Re: [INV-003] Collaboration invite: X", "", "a@b.com")).toBe(true);
+    expect(await looksLikeOurs("Re: hello", "<glowleaf.r_1.e2@school.co>", "a@b.com")).toBe(true);
+    expect(await looksLikeOurs("Class schedule for Monday", "", "dean@school.co")).toBe(false);
+  });
+});

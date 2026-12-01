@@ -180,6 +180,17 @@ export async function processParsedMail(mail: ParsedMail | { from?: string; subj
 
 /* ---------------------------------------------------------- the poller */
 
+export const INBOX_LOOKBACK_DAYS = 3;
+
+/** Cheap pre-filter on the envelope: is this plausibly a reply to Glowleaf outreach? */
+export async function looksLikeOurs(subject: string, inReplyTo: string, from: string): Promise<boolean> {
+  if (/\[\s*INV-[A-Za-z0-9_-]+\s*\]/i.test(subject)) return true;
+  if (/<glowleaf\./i.test(inReplyTo)) return true;
+  const addr = from.trim().toLowerCase();
+  if (addr && (await pointer(`latest_run_for_creator_email:${addr}`))) return true;
+  return false;
+}
+
 export interface PollResult {
   ok: boolean;
   skipped?: string;
@@ -210,15 +221,32 @@ export async function pollInbox(opts: { minGapMs?: number } = {}): Promise<PollR
     await client.connect();
     const lock = await client.getMailboxLock("INBOX");
     try {
-      const uids = ((await client.search({ seen: false }, { uid: true })) || []) as number[];
-      for (const uid of uids.slice(0, 25)) {
+      // Shared-inbox safe: only recent unread mail, newest first; only mail that belongs to this app is
+      // downloaded, and only mail matched to an invitation is marked as read. Everything else is left untouched.
+      const since = new Date(Date.now() - INBOX_LOOKBACK_DAYS * 86_400_000);
+      const uids = (((await client.search({ seen: false, since }, { uid: true })) || []) as number[]).sort((a, b) => b - a);
+      let processed = 0;
+      for (const uid of uids.slice(0, 150)) {
+        if (processed >= 25) break;
         try {
+          const head = await client.fetchOne(String(uid), { envelope: true }, { uid: true });
+          if (!head || !head.envelope) continue;
+          const env = head.envelope;
+          const mid = (env.messageId || "").trim();
+          if (mid && (await kv().sismember("seen_msgids", mid))) continue;
+          if (!(await looksLikeOurs(env.subject || "", env.inReplyTo || "", env.from?.[0]?.address || ""))) {
+            if (mid) await kv().sadd("seen_msgids", mid); // never look at it again, never mark it read
+            continue;
+          }
           const msg = await client.fetchOne(String(uid), { source: true }, { uid: true });
           if (!msg || !msg.source) continue;
+          processed++;
           const parsed = await simpleParser(msg.source);
           const status = await processParsedMail(parsed);
           results.push(status);
-          if (status !== "error") await client.messageFlagsAdd(String(uid), ["\\Seen"], { uid: true });
+          if (status.startsWith("processed") || status.startsWith("recorded")) {
+            await client.messageFlagsAdd(String(uid), ["\\Seen"], { uid: true });
+          }
         } catch (e) {
           results.push(`error: ${(e as Error)?.message}`);
         }
